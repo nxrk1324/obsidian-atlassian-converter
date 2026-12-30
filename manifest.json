@@ -1,0 +1,10 @@
+{
+  "id": "cnr-atlassian-converter",
+  "name": "Atlassian Converter",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Convert Obsidian notes to Jira / Confluence ADF with a loss report before publishing.",
+  "author": "C&R Studio",
+  "authorUrl": "https://github.com/nxrk1324",
+  "isDesktopOnly": true
+}
