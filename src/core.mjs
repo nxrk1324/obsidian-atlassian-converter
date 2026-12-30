@@ -22,6 +22,7 @@ function para(content) { return { type: "paragraph", content }; }
 
 // ---------- inline parsing ----------
 const INLINE_PATTERNS = [
+  ["htmlbr", /<br\s*\/?>/i],
   ["code", /`([^`]+)`/],
   ["wikilink", /\[\[([^\]|#]+)(?:#([^\]|]+))?(?:\|([^\]]+))?\]\]/],
   ["extimage", /!\[([^\]]*)\]\((https?:[^)\s]+)\)/],
@@ -51,6 +52,7 @@ export function parseInline(text, ctx, marks = []) {
     rest = rest.slice(m.index + m[0].length);
     const withMark = (mark) => [...marks, mark];
     switch (kind) {
+      case "htmlbr": out.push({ type: "hardBreak" }); break;
       case "code": out.push(textNode(m[1], withMark({ type: "code" }))); break;
       case "bold": out.push(...parseInline(m[1] ?? m[2], ctx, withMark({ type: "strong" }))); break;
       case "italic": out.push(...parseInline(m[1] ?? m[2], ctx, withMark({ type: "em" }))); break;
