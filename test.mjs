@@ -27,7 +27,7 @@ for (const profile of ["jira", "confluence"]) {
   check(`${profile}: 核心節點齊全`, () => { for (const t of ["heading","paragraph","bulletList","orderedList","taskList","table","codeBlock","panel","blockquote","mediaSingle","rule","hardBreak"]) assert.ok(types.has(t), `missing ${t}`); });
   check(`${profile}: 無 wikilink 殘骸`, () => assert.ok(!text.includes("[["), text.slice(0, 200)));
   check(`${profile}: 任務狀態正確`, () => { const s = JSON.stringify(r.adf); assert.ok(s.includes('"DONE"') && s.includes('"TODO"')); });
-  check(`${profile}: 表格管線字元保留`, () => assert.ok(text.includes("含 | 管線字元")));
+  check(`${profile}: 表格管線字元換安全符號`, () => assert.ok(text.includes("含 ｜ 管線字元")));
   check(`${profile}: 附件計畫含圖且去重`, () => { assert.equal(r.attachments.length, 1); assert.equal(r.attachments[0].name, "diagram.png"); });
   check(`${profile}: 圖片寬度 400`, () => assert.ok(JSON.stringify(r.adf).includes('"width": 400') || JSON.stringify(r.adf).includes('"width":400')));
   check(`${profile}: dataview 紅色報告`, () => assert.ok(r.report.some((e) => e.severity === "red" && e.kind === "dataview")));
@@ -46,3 +46,13 @@ check("H4 模擬：create/update/conflict", () => {
   assert.equal(simulatePublish(st, { contentHash: "b", attachmentHashes: h, remoteHash: "edited" }).action, "conflict");
 });
 console.log(`\n${passed} checks passed`);
+
+check("符號自動替換＋表格溢位併回", () => {
+  const md = "| # | 結果 |\n|---|---|\n| 1 | 甲|乙 {code} <b>粗</b><br>下一行 |\n| 6 | 同編號1 |";
+  const r = convertNote(md, opts("jira"));
+  const t = collectText(r.adf).join(" ");
+  assert.ok(t.includes("甲 ｜ 乙") && t.includes("｛code｝") && !t.includes("<b>") && !t.includes("<br>"));
+  assert.ok(r.report.some((e) => e.kind === "table-overflow"));
+  assert.ok(r.report.some((e) => e.kind === "symbol-replaced"));
+});
+console.log("extra checks passed");

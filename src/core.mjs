@@ -37,6 +37,24 @@ const INLINE_PATTERNS = [
   ["tag", /(^|\s)#([\p{L}\p{N}_/-]+)/u],
 ];
 
+
+// Symbols that break table/wiki formats are swapped for safe fullwidth
+// equivalents, and every swap is reported (never silent).
+function sanitizeText(text, ctx) {
+  let out = text;
+  const swap = (re, replacement, label) => {
+    if (re.test(out)) {
+      ctx.report.push({ severity: "yellow", line: ctx.line, kind: "symbol-replaced", message: `${label} 已自動換成安全符號` });
+      out = out.replace(re, replacement);
+    }
+  };
+  swap(/\|/g, "｜", "直線符號 |");
+  swap(/\{([A-Za-z][\w-]*)(:[^}]*)?\}/g, "｛$1$2｝", "巨集式 {…}");
+  swap(/<\/?[A-Za-z][^>]*>/g, "", "HTML 標籤");
+  out = out.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+  return out;
+}
+
 export function parseInline(text, ctx, marks = []) {
   const out = [];
   let rest = text;
@@ -46,9 +64,9 @@ export function parseInline(text, ctx, marks = []) {
       const m = rest.match(re);
       if (m && (best === null || m.index < best.m.index)) best = { kind, m };
     }
-    if (!best) { out.push(textNode(rest, marks)); break; }
+    if (!best) { out.push(textNode(sanitizeText(rest, ctx), marks)); break; }
     const { kind, m } = best;
-    if (m.index > 0) out.push(textNode(rest.slice(0, m.index), marks));
+    if (m.index > 0) out.push(textNode(sanitizeText(rest.slice(0, m.index), ctx), marks));
     rest = rest.slice(m.index + m[0].length);
     const withMark = (mark) => [...marks, mark];
     switch (kind) {
@@ -240,9 +258,17 @@ export function convertNote(markdown, opts) {
       const rows = [];
       while (i < lines.length && lines[i].trim().startsWith("|")) rows.push(splitTableRow(lines[i++]));
       const cell = (t, isHeader) => ({ type: isHeader ? "tableHeader" : "tableCell", content: [para(inline(t, lineNo))] });
+      const fixRow = (r, idx) => {
+        if (r.length > header.length) {
+          ctx.report.push({ severity: "yellow", line: lineNo + 2 + idx, kind: "table-overflow", message: `表格第 ${idx + 1} 列欄位過多（疑似內文含未跳脫的 |），多出欄位已併回最後一欄` });
+          return [...r.slice(0, header.length - 1), r.slice(header.length - 1).join(" | ")];
+        }
+        if (r.length < header.length) ctx.report.push({ severity: "yellow", line: lineNo + 2 + idx, kind: "table-short", message: `表格第 ${idx + 1} 列欄位不足，已補空欄` });
+        return r;
+      };
       blocks.push({ type: "table", content: [
         { type: "tableRow", content: header.map((h) => cell(h, true)) },
-        ...rows.map((r) => ({ type: "tableRow", content: header.map((_, c) => cell(r[c] ?? "", false)) })),
+        ...rows.map((r, idx) => { const fixed = fixRow(r, idx); return { type: "tableRow", content: header.map((_, c) => cell(fixed[c] ?? "", false)) }; }),
       ]});
       continue;
     }
